@@ -1,4 +1,4 @@
-// GraphQL query strings + payload builders (pure). See research/api-notes.md.
+// GraphQL query strings + payload builders (pure). See docs/api-notes.md.
 
 // Operation: getConsumerOrdersWithDetails — order history list, newest first.
 export const LIST_QUERY = `query getConsumerOrdersWithDetails($offset: Int!, $limit: Int!, $includeCancelled: Boolean) {

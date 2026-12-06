@@ -5,13 +5,11 @@ given a date range and a participant's name, finds all of your DoorDash **group 
 that range and sums what that person owes — using DoorDash's own per-person split
 (`splitBillLineItems`), which already allocates delivery/service fees, tax, and tip.
 
-![Popup screenshot](docs/screenshot.png) <!-- screenshot placeholder -->
-
 ## Install
 
 1. Open `chrome://extensions`.
 2. Turn on **Developer mode** (top-right toggle).
-3. Click **Load unpacked** and select this repository folder.
+3. Click **Load unpacked** and select the **`src/`** folder of this repository.
 4. The "DoorDash Group Order Calculator" icon appears in the toolbar.
 
 ## Usage
@@ -54,10 +52,31 @@ touches that).
   network/API hiccup). Re-run the range; sequential requests are polite (~150 ms apart) to
   avoid throttling.
 - **Everything errors / results look wrong** — DoorDash may have changed these undocumented
-  endpoints. See the **Risks** section of [`research/api-notes.md`](research/api-notes.md) for
-  how to re-capture the current query text from DevTools and update `lib/queries.js`.
+  endpoints. See the **Risks** section of [`docs/api-notes.md`](docs/api-notes.md) for
+  how to re-capture the current query text from DevTools and update `src/lib/queries.js`.
+
+## Development
+
+No build step and no dependencies. Tests use Node's built-in runner (Node 20+):
+
+```
+npm test
+```
+
+| Path | What |
+|---|---|
+| `src/` | The extension itself (manifest, popup, `lib/`) — this is what Chrome loads |
+| `test/` | Unit tests and anonymized API fixtures |
+| `docs/api-notes.md` | Notes on the DoorDash GraphQL operations the extension uses |
+| `docs/manual-verification.md` | Checklist for verifying a build in Chrome |
 
 ## Notes
 
 Personal-use tool for reconciling your own group orders. It uses **private, undocumented**
 DoorDash endpoints and may break without notice. Keep request volume small and sequential.
+
+Not affiliated with or endorsed by DoorDash.
+
+## License
+
+[Apache License 2.0](LICENSE). Copyright 2026 Michael Jarvis.

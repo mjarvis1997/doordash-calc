@@ -5,7 +5,7 @@
 > card last-4 from your own DoorDash history (the verification CSV makes this easy).
 
 Run these in Chrome after **Load unpacked** (see README). Ground-truth values are cross-checked
-against `research/api-notes.md`. Requires being logged in at doordash.com as the account whose
+against [`api-notes.md`](api-notes.md). Requires being logged in at doordash.com as the account whose
 history contains these orders.
 
 - [ ] **Loads cleanly.** Load unpacked; open the popup. On `chrome://extensions`, click the

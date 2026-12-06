@@ -1,7 +1,7 @@
 # DoorDash internal API notes
 
 > **Anonymized.** Names, consumer IDs, card IDs / last-4s, order UUIDs and some store names
-> in this file and in `fixtures/` are placeholders, not real account data. Amounts and
+> in this file and in `test/fixtures/` are placeholders, not real account data. Amounts and
 > response shapes are as captured.
 
 Captured live on 2026-08-22 from an authenticated doordash.com session (Chrome, logged in as the
@@ -126,7 +126,7 @@ paymentCard { id last4 type }
   Chipotle `972a8469…` Alex **$16.36**, and Chick-fil-A `c241330b-01a9-471f-9e8a-774bcf36d58b`
   (Visa...0000) Alex **$31.44**. Verified live by running the collector with
   `cardLast4: "0000"` from page context.
-- `fixtures/orders-list.json` now includes `paymentCard` values (anonymized).
+- `test/fixtures/orders-list.json` now includes `paymentCard` values (anonymized).
 
 ## Scale & rate limits
 
@@ -151,10 +151,10 @@ $0.68 + Tax $1.05 + Tip $2.04 = **$17.26**.
 
 ## Fixtures
 
-- `fixtures/orders-list.json` — captured response page, anonymized (limit 10 → first 5 entries kept),
+- `test/fixtures/orders-list.json` — captured response page, anonymized (limit 10 → first 5 entries kept),
   contains 1 group order among solo orders.
-- `fixtures/receipt-group.json` — captured receipt (anonymized) for the Chick-fil-A group order above.
-- `fixtures/receipt-solo-group.json` — solo-participant group order receipt (reconstructed
+- `test/fixtures/receipt-group.json` — captured receipt (anonymized) for the Chick-fil-A group order above.
+- `test/fixtures/receipt-solo-group.json` — solo-participant group order receipt (reconstructed
   to match observed shape: empty `splitBillLineItems`).
 
 ## Risks

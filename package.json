@@ -1,0 +1,11 @@
+{
+  "name": "doordash-group-order-calculator",
+  "version": "1.0.0",
+  "description": "Chrome extension that sums what each participant owes across DoorDash group orders in a date range.",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "scripts": {
+    "test": "node --test"
+  }
+}

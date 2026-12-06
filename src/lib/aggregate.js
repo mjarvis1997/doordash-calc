@@ -126,7 +126,7 @@ export function buildReport(results, nameQuery) {
 // One row per participant per collected order, with DoorDash's own per-person
 // line items (subtotal/fees/tax/tip/total) and an integrity check: participant
 // TOTALs must sum exactly to the order grandTotal (verified property, see
-// research/api-notes.md). Spot-check rows against receipts on doordash.com/orders.
+// docs/api-notes.md). Spot-check rows against receipts on doordash.com/orders.
 
 function csvEscape(value) {
   const s = value == null ? "" : String(value);

@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { buildVerificationCsv } from "../lib/aggregate.js";
+import { buildVerificationCsv } from "../src/lib/aggregate.js";
 
 const fixture = (name) =>
   JSON.parse(
     readFileSync(
-      fileURLToPath(new URL(`../research/fixtures/${name}`, import.meta.url)),
+      fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url)),
       "utf8"
     )
   );

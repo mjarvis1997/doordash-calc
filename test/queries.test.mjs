@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { LIST_QUERY, RECEIPT_QUERY, buildPayload } from "../lib/queries.js";
-import { collectGroupOrders } from "../lib/collector.js";
+import { LIST_QUERY, RECEIPT_QUERY, buildPayload } from "../src/lib/queries.js";
+import { collectGroupOrders } from "../src/lib/collector.js";
 
 const fixture = (name) =>
   JSON.parse(
     readFileSync(
-      fileURLToPath(new URL(`../research/fixtures/${name}`, import.meta.url)),
+      fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url)),
       "utf8"
     )
   );

@@ -1,8 +1,9 @@
-logs/
-# Personal data: real run outputs and un-anonymized notes stay local
-archive/
-private/
 .DS_Store
 node_modules/
-plans/
+
+# Local only: real run outputs, un-anonymized notes, build plans and logs
+.archive/
+.private/
+.plans/
+.logs/
 run-plans.sh

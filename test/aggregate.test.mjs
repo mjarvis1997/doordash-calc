@@ -8,12 +8,12 @@ import {
   matchParticipant,
   participantTotalCents,
   buildReport,
-} from "../lib/aggregate.js";
+} from "../src/lib/aggregate.js";
 
 const fixture = (name) =>
   JSON.parse(
     readFileSync(
-      fileURLToPath(new URL(`../research/fixtures/${name}`, import.meta.url)),
+      fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url)),
       "utf8"
     )
   );

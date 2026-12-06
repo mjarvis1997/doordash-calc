@@ -1,0 +1,8 @@
+logs/
+# Personal data: real run outputs and un-anonymized notes stay local
+archive/
+private/
+.DS_Store
+node_modules/
+plans/
+run-plans.sh

@@ -1,0 +1,91 @@
+{
+  "data": {
+    "getConsumerOrdersWithDetails": [
+      {
+        "orderUuid": "b74d0fb1-32e7-4629-8fad-c1a606cb0fb3",
+        "submittedAt": "2026-08-22T06:32:12.771Z",
+        "isGroup": false,
+        "store": {
+          "name": "Taco Bell"
+        },
+        "grandTotal": {
+          "unitAmount": 2922,
+          "displayString": "$29.22"
+        },
+        "paymentCard": {
+          "id": "-1000000001",
+          "last4": "0000",
+          "type": "Visa"
+        }
+      },
+      {
+        "orderUuid": "47378190-96da-4dac-b2ff-5d2a386ecbe0",
+        "submittedAt": "2026-08-21T21:06:57.277Z",
+        "isGroup": false,
+        "store": {
+          "name": "Example Ramen"
+        },
+        "grandTotal": {
+          "unitAmount": 7329,
+          "displayString": "$73.29"
+        },
+        "paymentCard": {
+          "id": "1000000002",
+          "last4": "4242",
+          "type": "MasterCard"
+        }
+      },
+      {
+        "orderUuid": "23b8c1e9-3924-46de-beb1-3b9046685257",
+        "submittedAt": "2026-08-21T12:44:18.828Z",
+        "isGroup": true,
+        "store": {
+          "name": "Chick-fil-A"
+        },
+        "grandTotal": {
+          "unitAmount": 6954,
+          "displayString": "$69.54"
+        },
+        "paymentCard": {
+          "id": "1000000002",
+          "last4": "4242",
+          "type": "MasterCard"
+        }
+      },
+      {
+        "orderUuid": "6b65a6a4-8b81-48f6-b38a-088ca65ed389",
+        "submittedAt": "2026-08-21T03:59:56.251Z",
+        "isGroup": false,
+        "store": {
+          "name": "McDonald's"
+        },
+        "grandTotal": {
+          "unitAmount": 3134,
+          "displayString": "$31.34"
+        },
+        "paymentCard": {
+          "id": "-1000000001",
+          "last4": "0000",
+          "type": "Visa"
+        }
+      },
+      {
+        "orderUuid": "6c307511-b2b9-437a-a8df-6ec4ce4a2bbd",
+        "submittedAt": "2026-08-20T22:21:51.754Z",
+        "isGroup": false,
+        "store": {
+          "name": "Example Grocery"
+        },
+        "grandTotal": {
+          "unitAmount": 7851,
+          "displayString": "$78.51"
+        },
+        "paymentCard": {
+          "id": "-1000000001",
+          "last4": "0000",
+          "type": "Visa"
+        }
+      }
+    ]
+  }
+}

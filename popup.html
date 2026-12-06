@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>DoorDash Group Order Calculator</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <main>
+    <h1>Group Order Calculator</h1>
+
+    <form id="form">
+      <label for="name">Participant name</label>
+      <input type="text" id="name" placeholder="e.g. Sam Carter" autocomplete="off" />
+
+      <label for="card-last4">Paid with card ending in (last 4 digits; blank = any card)</label>
+      <input type="text" id="card-last4" placeholder="e.g. 0000" autocomplete="off"
+             inputmode="numeric" maxlength="4" pattern="[0-9]{4}" />
+
+      <div class="dates">
+        <div>
+          <label for="start-date">Start date</label>
+          <input type="date" id="start-date" />
+        </div>
+        <div>
+          <label for="end-date">End date</label>
+          <input type="date" id="end-date" />
+        </div>
+      </div>
+
+      <button type="submit" id="calculate">Calculate</button>
+    </form>
+
+    <div id="status" role="status" aria-live="polite"></div>
+    <div id="results"></div>
+  </main>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

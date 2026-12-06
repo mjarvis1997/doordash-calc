@@ -1,0 +1,19 @@
+{
+  "data": {
+    "getConsumerOrderReceipt": {
+      "storeName": "Example Store (solo-participant group order)",
+      "splitBillLineItems": [],
+      "orders": [
+        {
+          "creator": {
+            "id": "100000001",
+            "localizedNames": { "formalName": "Alex Rivera", "informalName": "Alex", "formalNameAbbreviated": "Alex R" }
+          },
+          "orderItemLineDetails": [
+            { "itemName": "Example Item", "subTotal": { "unitAmount": 1299, "displayString": "$12.99" } }
+          ]
+        }
+      ]
+    }
+  }
+}

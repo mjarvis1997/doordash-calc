@@ -1,0 +1,177 @@
+* { box-sizing: border-box; }
+
+body {
+  width: 420px;
+  margin: 0;
+  padding: 16px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 14px;
+  color: #1c1c1c;
+  background: #fff;
+}
+
+h1 {
+  font-size: 16px;
+  margin: 0 0 12px;
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 4px;
+  font-size: 12px;
+  color: #444;
+}
+
+input[type="text"],
+input[type="date"] {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  font-size: 14px;
+}
+
+.dates {
+  display: flex;
+  gap: 10px;
+}
+
+.dates > div {
+  flex: 1;
+}
+
+button {
+  padding: 10px;
+  border: none;
+  border-radius: 6px;
+  background: #eb1700;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:disabled {
+  background: #f5a394;
+  cursor: default;
+}
+
+#status {
+  margin-top: 12px;
+  font-size: 13px;
+  color: #666;
+  min-height: 18px;
+}
+
+#status[data-kind="error"] {
+  color: #c0170a;
+  font-weight: 600;
+}
+
+#status[data-kind="warn"] {
+  color: #a86400;
+}
+
+#results {
+  margin-top: 12px;
+}
+
+/* Report table */
+table.report {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+table.report th,
+table.report td {
+  padding: 6px 8px;
+  text-align: left;
+  border-bottom: 1px solid #eee;
+}
+
+table.report thead th {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #888;
+}
+
+table.report .amount {
+  text-align: right;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: nowrap;
+}
+
+table.report tfoot tr.total th {
+  border-top: 2px solid #ccc;
+  border-bottom: none;
+  font-weight: 700;
+  font-size: 13px;
+  color: #1c1c1c;
+  padding-top: 8px;
+}
+
+/* Notices (empty / ambiguous states) */
+.notice {
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: #f5f5f5;
+}
+
+.notice p {
+  margin: 0 0 4px;
+}
+
+.notice p:last-child {
+  margin-bottom: 0;
+}
+
+.notice-warn {
+  background: #fff4e5;
+}
+
+.muted {
+  color: #888;
+  font-size: 12px;
+}
+
+/* Copy button */
+button.secondary {
+  margin-top: 10px;
+  background: #fff;
+  color: #eb1700;
+  border: 1px solid #eb1700;
+}
+
+button.secondary:hover {
+  background: #fff0ee;
+}
+
+/* Skipped orders */
+details.skipped {
+  margin-top: 12px;
+  font-size: 12px;
+  color: #666;
+}
+
+details.skipped summary {
+  cursor: pointer;
+  color: #888;
+}
+
+details.skipped ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+details.skipped li {
+  margin-bottom: 2px;
+}

@@ -1,0 +1,54 @@
+{
+  "data": {
+    "getConsumerOrderReceipt": {
+      "storeName": "Chick-fil-A (00000)",
+      "splitBillLineItems": [
+        {
+          "consumerId": "100000001",
+          "lineItems": [
+            { "label": "Subtotal", "chargeId": "SUBTOTAL", "finalMoney": { "unitAmount": 4081, "displayString": "$40.81" } },
+            { "label": "Delivery Fee", "chargeId": "DELIVERY_FEE", "finalMoney": { "unitAmount": 0, "displayString": "$0.00" } },
+            { "label": "Service Fee", "chargeId": "SERVICE_FEE", "finalMoney": { "unitAmount": 204, "displayString": "$2.04" } },
+            { "label": "Estimated Tax", "chargeId": "TAX", "finalMoney": { "unitAmount": 322, "displayString": "$3.22" } },
+            { "label": "Dasher Tip", "chargeId": "TIP", "finalMoney": { "unitAmount": 621, "displayString": "$6.21" } },
+            { "label": "Total", "chargeId": "TOTAL", "finalMoney": { "unitAmount": 5228, "displayString": "$52.28" } }
+          ]
+        },
+        {
+          "consumerId": "100000002",
+          "lineItems": [
+            { "label": "Subtotal", "chargeId": "SUBTOTAL", "finalMoney": { "unitAmount": 1349, "displayString": "$13.49" } },
+            { "label": "Delivery Fee", "chargeId": "DELIVERY_FEE", "finalMoney": { "unitAmount": 0, "displayString": "$0.00" } },
+            { "label": "Service Fee", "chargeId": "SERVICE_FEE", "finalMoney": { "unitAmount": 68, "displayString": "$0.68" } },
+            { "label": "Estimated Tax", "chargeId": "TAX", "finalMoney": { "unitAmount": 105, "displayString": "$1.05" } },
+            { "label": "Dasher Tip", "chargeId": "TIP", "finalMoney": { "unitAmount": 204, "displayString": "$2.04" } },
+            { "label": "Total", "chargeId": "TOTAL", "finalMoney": { "unitAmount": 1726, "displayString": "$17.26" } }
+          ]
+        }
+      ],
+      "orders": [
+        {
+          "creator": {
+            "id": "100000001",
+            "localizedNames": { "formalName": "Alex Rivera", "informalName": "Alex", "formalNameAbbreviated": "Alex R" }
+          },
+          "orderItemLineDetails": [
+            { "itemName": "Chick-fil-A Chick-n-Minis®", "subTotal": { "unitAmount": 1619, "displayString": "$16.19" } },
+            { "itemName": "Hash Brown Scramble Burrito", "subTotal": { "unitAmount": 1378, "displayString": "$13.78" } },
+            { "itemName": "Sausage, Egg & Cheese Muffin", "subTotal": { "unitAmount": 579, "displayString": "$5.79" } },
+            { "itemName": "Chick-fil-A® Chicken Biscuit", "subTotal": { "unitAmount": 505, "displayString": "$5.05" } }
+          ]
+        },
+        {
+          "creator": {
+            "id": "100000002",
+            "localizedNames": { "formalName": "Sam Carter", "informalName": "Sam", "formalNameAbbreviated": "Sam C" }
+          },
+          "orderItemLineDetails": [
+            { "itemName": "Spicy Chicken Biscuit Meal", "subTotal": { "unitAmount": 1349, "displayString": "$13.49" } }
+          ]
+        }
+      ]
+    }
+  }
+}

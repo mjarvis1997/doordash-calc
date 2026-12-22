@@ -24,6 +24,7 @@ test("LIST_QUERY contains required field names", () => {
 test("RECEIPT_QUERY contains required field names", () => {
   for (const field of [
     "splitBillLineItems",
+    "  lineItems",
     "consumerId",
     "chargeId",
     "finalMoney",
@@ -143,4 +144,59 @@ test("collectGroupOrders: cardLast4 filter excludes group orders on other cards"
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+// Run the collector against the fixtures, with receipt responses from respond(n).
+async function collectWithReceipts(respond, extraCfg) {
+  const list = fixture("orders-list.json");
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async (url) =>
+    String(url).includes("getConsumerOrdersWithDetails")
+      ? { status: 200, json: async () => list }
+      : respond(++calls);
+  try {
+    const out = await collectGroupOrders({
+      listQuery: LIST_QUERY,
+      receiptQuery: RECEIPT_QUERY,
+      startIso: "2026-08-21T00:00:00.000Z",
+      endIso: "2026-08-21T23:59:59.999Z",
+      delayMs: 0,
+      retryDelaysMs: [0, 0, 0],
+      ...extraCfg,
+    });
+    return { out, calls };
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+}
+
+test("collectGroupOrders: retries failed receipts until they succeed", async () => {
+  const { out, calls } = await collectWithReceipts((n) => {
+    if (n === 1) return { status: 403, json: async () => { throw new Error("not JSON"); } };
+    if (n === 2) return { status: 200, json: async () => ({ errors: [{ message: "x" }], data: null }) };
+    if (n === 3) throw new Error("Failed to fetch");
+    return { status: 200, json: async () => fixture("receipt-group.json") };
+  });
+  assert.equal(calls, 4);
+  assert.equal(out.results.length, 1);
+  assert.deepEqual(out.failed, []);
+  assert.deepEqual(out.errors, []);
+});
+
+test("collectGroupOrders: a receipt that keeps failing is returned in failed", async () => {
+  const { out } = await collectWithReceipts(() => ({ status: 429, json: async () => null }));
+  assert.equal(out.results.length, 0);
+  assert.equal(out.failed.length, 1);
+  assert.equal(out.failed[0].order.store.name, "Chick-fil-A");
+  assert.ok(out.errors[0].includes("HTTP 429"), out.errors[0]);
+});
+
+test("collectGroupOrders: receipts already saved are not requested", async () => {
+  const { out, calls } = await collectWithReceipts(() => assert.fail("requested"), {
+    skipReceipts: ["23b8c1e9-3924-46de-beb1-3b9046685257"],
+  });
+  assert.equal(calls, 0);
+  assert.equal(out.saved.length, 1);
+  assert.deepEqual(out.failed, []);
 });

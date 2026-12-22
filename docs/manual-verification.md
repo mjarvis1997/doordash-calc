@@ -35,6 +35,20 @@ history contains these orders.
 - [ ] **Solo group order is skipped.** A range covering `2026-07-14` (solo group order
       `bdd640fb-0667-4ad1-9c80-317fa3b1799d`) → that order appears under **skipped** as a solo
       group order ("nothing to split"), **not** in the totals.
+- [ ] **Missing split is estimated.** A range covering group orders more than ~3 months old →
+      those rows are marked `~`, and the CSV marks them `ESTIMATED`. With **divide fees by** set
+      to `3`, each share is the person's items + a third of (order total - all items). With it
+      blank, fees are divided by the number of people in the order.
+- [ ] **Partial refund.** A range covering an order with a partial refund → the share is
+      unchanged, a note gives the refund amount, and the CSV check reads
+      `OK; REFUND ... (not assigned to anyone)`.
+- [ ] **Cancelled order.** A cancelled group order shows **$0.00** with a note that nobody owes
+      anything, and the CSV has no `MISMATCH` for it.
+- [ ] **Unreadable receipts.** In DevTools on the doordash.com tab, block requests matching
+      `getConsumerOrderReceipt` (Network request blocking) and calculate a range not run before →
+      every order still appears, marked `≈`, with the reason under the table. Unblock and
+      calculate again → the `≈` marks are gone.
+- [ ] **Repeat runs agree.** Calculate the same range twice → same rows and total.
 - [ ] **Logged out.** In a signed-out browser profile, run any range → friendly
       "make sure you're logged in" message, no crash.
 - [ ] **Name not in any order.** Nonsense name `zzz` over a range that does contain group

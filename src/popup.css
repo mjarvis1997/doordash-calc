@@ -143,6 +143,12 @@ table.report tfoot tr.total th {
   font-size: 12px;
 }
 
+.refund-note {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: #a86400;
+}
+
 /* Copy button */
 button.secondary {
   margin-top: 10px;

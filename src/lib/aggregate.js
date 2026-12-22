@@ -71,10 +71,142 @@ export function participantTotalCents(receipt, consumerId) {
 }
 
 /**
+ * Refund on the order in cents (0 if none). DoorDash reports it only at order
+ * level (chargeId REFUND, positive unitAmount): grandTotal is already net of it,
+ * the per-person split is not, and nothing says whose item it was for.
+ */
+export function refundCents(receipt) {
+  return ((receipt && receipt.lineItems) || [])
+    .filter((li) => li && li.chargeId === "REFUND" && li.finalMoney)
+    .reduce((sum, li) => sum + Math.abs(li.finalMoney.unitAmount || 0), 0);
+}
+
+// Sum of the order-level charges, net of promotions but before any refund.
+function chargesCents(receipt) {
+  return ((receipt && receipt.lineItems) || []).reduce((sum, li) => {
+    if (!li || !li.finalMoney || li.chargeId === "TOTAL" || li.chargeId === "REFUND") return sum;
+    const cents = Math.abs(li.finalMoney.unitAmount || 0);
+    return li.chargeId === "PROMOTION_DISCOUNT" ? sum - cents : sum + cents;
+  }, 0);
+}
+
+/**
+ * True when the whole order was refunded (e.g. cancelled), so nobody owes
+ * anything. DoorDash zeroes every split but leaves grandTotal at full price.
+ */
+export function isFullyRefunded(receipt) {
+  if (receipt && receipt.cancelled) return true; // see receiptFromListOrder
+  const refund = refundCents(receipt);
+  if (!refund) return false;
+  const split = (receipt && receipt.splitBillLineItems) || [];
+  if (split.length) return split.every((e) => !chargeCents(e, "TOTAL"));
+  return chargesCents(receipt) <= refund;
+}
+
+// Order total to divide when estimating: nothing if fully refunded, otherwise
+// the total before the refund. Only adds the refund back when the itemized
+// charges confirm that grandTotal had it deducted.
+function totalToSplitCents(grand, receipt) {
+  if (isFullyRefunded(receipt)) return 0;
+  const refund = refundCents(receipt);
+  const charges = chargesCents(receipt);
+  return refund && charges === grand + refund ? charges : grand;
+}
+
+/** Price of a list item in cents: (base + options, which can nest) x quantity. */
+function listItemCents(item) {
+  const optionsCents = (extras) =>
+    (extras || [])
+      .flatMap((e) => (e && e.orderItemExtraOptions) || [])
+      .reduce(
+        (sum, o) => sum + ((o.price || 0) + optionsCents(o.orderItemExtras)) * (o.quantity || 1),
+        0
+      );
+  return ((item.originalItemPrice || 0) + optionsCents(item.orderItemExtras)) * (item.quantity || 1);
+}
+
+/**
+ * Stand-in for a receipt that couldn't be read, built from the order list entry,
+ * so the share can still be estimated. Returns null if the entry has no items.
+ */
+export function receiptFromListOrder(order) {
+  const orders = ((order && order.orders) || []).filter((o) => o && o.creator);
+  if (!orders.length) return null;
+  return {
+    fromList: true,
+    cancelled: !!order.cancelledAt,
+    storeName: order.store && order.store.name,
+    splitBillLineItems: null,
+    orders: orders.map((o) => {
+      const { id, firstName, lastName } = o.creator;
+      return {
+        creator: {
+          id,
+          localizedNames: {
+            formalName: [firstName, lastName].filter(Boolean).join(" "),
+            informalName: firstName,
+          },
+        },
+        orderItemLineDetails: (o.items || []).map((it) => ({
+          itemName: it.name,
+          subTotal: { unitAmount: listItemCents(it) },
+        })),
+      };
+    }),
+  };
+}
+
+/**
+ * Fallback for orders without DoorDash's own split: DoorDash stops returning it on
+ * older orders, and some receipts can't be read at all. Each person owes
+ *   their items + (order total - all items) / feeSplit
+ * where "order total - all items" is fees + tax + tip - discounts.
+ * feeSplit defaults to the number of people in the order. If it is larger, the
+ * remainder is returned as unassignedCents.
+ * Returns { shares: Map(consumerId -> { itemsCents, totalCents }), unassignedCents },
+ * or { reason } when it can't: "solo-order" or "split-unavailable".
+ */
+export function estimateShares(order, receipt, feeSplit) {
+  const items = new Map();
+  let priced = true;
+  for (const o of (receipt && receipt.orders) || []) {
+    if (!o || !o.creator) continue;
+    const id = o.creator.id;
+    if (!items.has(id)) items.set(id, 0);
+    for (const it of o.orderItemLineDetails || []) {
+      const cents = it && it.subTotal && it.subTotal.unitAmount;
+      if (Number.isInteger(cents)) items.set(id, items.get(id) + cents);
+      else priced = false;
+    }
+  }
+  if (items.size === 1) return { reason: "solo-order" };
+
+  const net = order && order.grandTotal && order.grandTotal.unitAmount;
+  const itemsSum = [...items.values()].reduce((a, b) => a + b, 0);
+  if (!items.size || !priced || itemsSum <= 0 || !Number.isInteger(net)) {
+    return { reason: "split-unavailable" };
+  }
+
+  const none = isFullyRefunded(receipt);
+  const total = totalToSplitCents(net, receipt);
+  const feeShare = (total - itemsSum) / (feeSplit || items.size);
+  const shares = new Map(
+    [...items].map(([id, itemsCents]) => [
+      id,
+      { itemsCents, totalCents: none ? 0 : Math.round(itemsCents + feeShare) },
+    ])
+  );
+  const assigned = [...shares.values()].reduce((sum, s) => sum + s.totalCents, 0);
+  // Ignore a cent or two of rounding.
+  const left = total - assigned;
+  return { shares, unassignedCents: Math.abs(left) > items.size ? left : 0 };
+}
+
+/**
  * Turn collector results [{ order, receipt }] into a report for one participant.
  * Rows are newest-first by order.submittedAt.
  */
-export function buildReport(results, nameQuery) {
+export function buildReport(results, nameQuery, feeSplit) {
   const rows = [];
   const skipped = [];
   const ambiguous = [];
@@ -85,8 +217,10 @@ export function buildReport(results, nameQuery) {
     const store = (order && order.store && order.store.name) || (receipt && receipt.storeName) || "";
 
     const split = receipt && receipt.splitBillLineItems;
-    if (!split || split.length === 0) {
-      skipped.push({ orderUuid, dateIso, store, reason: "no-split-data" });
+    const estimated = !split || split.length === 0;
+    const estimate = estimated ? estimateShares(order, receipt, feeSplit) : null;
+    if (estimate && !estimate.shares) {
+      skipped.push({ orderUuid, dateIso, store, reason: estimate.reason });
       continue;
     }
 
@@ -100,7 +234,9 @@ export function buildReport(results, nameQuery) {
       continue;
     }
 
-    const totalCents = participantTotalCents(receipt, match.consumerId);
+    const totalCents = estimate
+      ? estimate.shares.get(match.consumerId).totalCents
+      : participantTotalCents(receipt, match.consumerId);
     if (totalCents == null) {
       skipped.push({ orderUuid, dateIso, store, reason: "participant-not-in-order" });
       continue;
@@ -113,6 +249,10 @@ export function buildReport(results, nameQuery) {
       participantName: match.formalName,
       totalCents,
       display: centsToDisplay(totalCents),
+      estimated,
+      fromList: !!(receipt && receipt.fromList),
+      refundCents: refundCents(receipt),
+      fullyRefunded: isFullyRefunded(receipt),
     });
   }
 
@@ -144,6 +284,14 @@ function chargeCents(entry, chargeId) {
   return line && line.finalMoney ? line.finalMoney.unitAmount : null;
 }
 
+function estimateNote(receipt, unassignedCents) {
+  return (
+    "ESTIMATED (" + (receipt.fromList ? "receipt unreadable" : "no split from DoorDash") +
+    "; items + even share of fees)" +
+    (unassignedCents ? "; " + centsToDollars(unassignedCents) + " of fees not assigned" : "")
+  );
+}
+
 function cardLabel(order) {
   const c = order && order.paymentCard;
   return c ? (c.type || "?") + "..." + (c.last4 || "????") : "";
@@ -153,8 +301,9 @@ function cardLabel(order) {
  * Build a CSV over collector results [{ order, receipt }] for manual spot checks.
  * `excluded` (optional): raw list orders filtered out by the card-last4 payer
  * filter — included as rows so the exclusion itself can be spot-checked.
+ * `failed` (optional): orders whose receipt couldn't be read.
  */
-export function buildVerificationCsv(results, excluded) {
+export function buildVerificationCsv(results, excluded, failed, feeSplit) {
   const header = [
     "order_uuid",
     "date",
@@ -181,6 +330,13 @@ export function buildVerificationCsv(results, excluded) {
       (order && order.store && order.store.name) || (receipt && receipt.storeName) || "";
     const grandCents =
       order && order.grandTotal ? order.grandTotal.unitAmount : null;
+    const refund = refundCents(receipt);
+    const fullyRefunded = isFullyRefunded(receipt);
+    const fullRefundNote =
+      (refund ? "FULLY REFUNDED " + centsToDollars(refund) : "CANCELLED") + " (nobody owes)";
+    const refundNote = refund && !fullyRefunded
+      ? "; REFUND " + centsToDollars(refund) + " (not assigned to anyone)"
+      : "";
 
     // participant name + items keyed by consumerId, from receipt.orders
     const byConsumer = new Map();
@@ -197,8 +353,21 @@ export function buildVerificationCsv(results, excluded) {
 
     const split = (receipt && receipt.splitBillLineItems) || [];
     if (!split.length) {
+      const { shares, reason, unassignedCents } = estimateShares(order, receipt, feeSplit);
+      if (shares) {
+        const sharesSum = [...shares.values()].reduce((sum, s) => sum + s.totalCents, 0);
+        for (const [id, share] of shares) {
+          const who = byConsumer.get(id);
+          lines.push(
+            [orderUuid, date, store, cardLabel(order), who.name, who.items, centsToDollars(share.itemsCents), "", "", "", "", centsToDollars(share.totalCents), centsToDollars(sharesSum), centsToDollars(grandCents), fullyRefunded ? fullRefundNote : estimateNote(receipt, unassignedCents) + refundNote]
+              .map(csvEscape)
+              .join(",")
+          );
+        }
+        continue;
+      }
       lines.push(
-        [orderUuid, date, store, cardLabel(order), "", "", "", "", "", "", "", "", "", centsToDollars(grandCents), "no-split-data (solo group order)"]
+        [orderUuid, date, store, cardLabel(order), "", "", "", "", "", "", "", "", "", centsToDollars(grandCents), reason === "solo-order" ? "no-split-data (one participant)" + refundNote : "no-split-data (NOT COUNTED - check by hand)" + refundNote]
           .map(csvEscape)
           .join(",")
       );
@@ -209,12 +378,13 @@ export function buildVerificationCsv(results, excluded) {
       const t = chargeCents(e, "TOTAL");
       return t == null ? sum : sum + t;
     }, 0);
-    const check =
-      grandCents == null
+    const check = fullyRefunded
+      ? fullRefundNote
+      : (grandCents == null
         ? "no-grand-total"
-        : splitSumCents === grandCents
+        : splitSumCents === grandCents || splitSumCents === grandCents + refund
           ? "OK"
-          : "MISMATCH (splits " + centsToDollars(splitSumCents) + " vs grand total " + centsToDollars(grandCents) + ")";
+          : "MISMATCH (splits " + centsToDollars(splitSumCents) + " vs grand total " + centsToDollars(grandCents) + ")") + refundNote;
 
     for (const entry of split) {
       const who = byConsumer.get(entry.consumerId) || { name: entry.consumerId, items: "" };
@@ -242,7 +412,11 @@ export function buildVerificationCsv(results, excluded) {
     }
   }
 
-  for (const order of excluded || []) {
+  const unread = [
+    ...(failed || []).map((order) => [order, "NOT COUNTED (couldn't read receipt)"]),
+    ...(excluded || []).map((order) => [order, "excluded (not paid with your card)"]),
+  ];
+  for (const [order, note] of unread) {
     const date =
       order && typeof order.submittedAt === "string" ? order.submittedAt.slice(0, 10) : "";
     lines.push(
@@ -253,7 +427,7 @@ export function buildVerificationCsv(results, excluded) {
         cardLabel(order) || "no card",
         "", "", "", "", "", "", "", "",
         centsToDollars(order && order.grandTotal ? order.grandTotal.unitAmount : null),
-        "excluded (not paid with your card)",
+        note,
       ]
         .map(csvEscape)
         .join(",")

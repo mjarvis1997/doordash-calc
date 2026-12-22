@@ -4,6 +4,6 @@
   "version": "1.0.0",
   "description": "Sums what each participant owes across your DoorDash group orders in a date range.",
   "action": { "default_popup": "popup.html", "default_title": "DoorDash Group Order Calculator" },
-  "permissions": ["scripting", "tabs"],
+  "permissions": ["scripting", "tabs", "storage"],
   "host_permissions": ["https://www.doordash.com/*"]
 }

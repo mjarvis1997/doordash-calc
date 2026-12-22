@@ -8,6 +8,12 @@ export async function collectGroupOrders(cfg) {
   const pageSize = cfg.pageSize || 25;
   const maxOrders = cfg.maxOrders || 300;
   const delayMs = cfg.delayMs == null ? 150 : cfg.delayMs;
+  // DoorDash intermittently fails some requests; the same request succeeds later.
+  // Waits before each retry of a list page, and before each extra pass over the
+  // receipts that failed.
+  const retryDelaysMs = cfg.retryDelaysMs || [2000, 5000, 10000];
+  // orderUuids whose receipt the caller already has saved: not requested again.
+  const skipReceipts = new Set(cfg.skipReceipts || []);
   const startIso = cfg.startIso;
   const endIso = cfg.endIso;
   // Optional payer filter: only include group orders charged to the card with
@@ -26,108 +32,131 @@ export async function collectGroupOrders(cfg) {
         body: JSON.stringify({ operationName, variables, query }),
       }
     );
-    return res.json();
+    let json = null;
+    try {
+      json = await res.json();
+    } catch (_) {
+      // Non-JSON body (rate-limit or challenge page): report the status instead.
+    }
+    return { json, status: res.status };
+  };
+
+  // Request until data[operationName] is present. Never throws.
+  // Returns { data } or { error } describing the last failure.
+  const request = async (operationName, variables, query, delays) => {
+    let error = "";
+    for (let attempt = 0; attempt <= delays.length; attempt++) {
+      if (attempt > 0) await sleep(delays[attempt - 1]);
+      try {
+        const { json, status } = await gql(operationName, variables, query);
+        const data = json && json.data ? json.data[operationName] : null;
+        if (data) return { data };
+        error =
+          json && json.errors
+            ? "HTTP " + status + " " + String(json.errors[0] && json.errors[0].message).slice(0, 200)
+            : "HTTP " + status + ", no data";
+      } catch (e) {
+        error = e && e.message ? e.message : String(e);
+      }
+    }
+    return { error };
   };
 
   const results = [];
   const errors = [];
   const collected = [];
   const excluded = [];
+  let failed = []; // [{ order, error }]: group orders whose receipt couldn't be read
+  let listIncomplete = false; // order history itself couldn't be read to the end
   let scanned = 0;
 
   // a. + b. + c. Page through the list, filtering group orders in range.
   let offset = 0;
   let stop = false;
-  try {
-    while (!stop && scanned < maxOrders) {
-      const json = await gql(
-        "getConsumerOrdersWithDetails",
-        { offset, limit: pageSize, includeCancelled: false },
-        cfg.listQuery
-      );
-      if (!json || !json.data || !json.data.getConsumerOrdersWithDetails) {
-        if (offset === 0) {
-          return {
-            ok: false,
-            results: [],
-            excluded: [],
-            scanned: 0,
-            errors: [
-              "not-logged-in-or-api-error: " +
-                (json && json.errors
-                  ? JSON.stringify(json.errors)
-                  : "no data in list response"),
-            ],
-          };
-        }
-        break;
-      }
-
-      const page = json.data.getConsumerOrdersWithDetails;
-      if (!page.length) break;
-
-      for (const order of page) {
-        scanned++;
-        const at = order.submittedAt;
-        if (order.isGroup === true && at >= startIso && at <= endIso) {
-          if (
-            cardLast4 &&
-            (!order.paymentCard || order.paymentCard.last4 !== cardLast4)
-          ) {
-            excluded.push(order); // group order in range, but not paid with our card
-          } else {
-            collected.push(order);
-          }
-        }
-        if (scanned >= maxOrders) break;
-      }
-
-      // Oldest entry in the page is the last (newest-first ordering).
-      const oldest = page[page.length - 1].submittedAt;
-      if (page.length < pageSize || oldest < startIso) {
-        stop = true;
-      }
-      offset += pageSize;
+  while (!stop) {
+    if (scanned >= maxOrders) {
+      listIncomplete = true;
+      errors.push("list-limit-reached: " + maxOrders);
+      break;
     }
-  } catch (e) {
-    if (offset === 0) {
-      return {
-        ok: false,
-        results: [],
-        excluded: [],
-        scanned,
-        errors: ["not-logged-in-or-api-error: " + (e && e.message ? e.message : String(e))],
-      };
+    const { data: page, error } = await request(
+      "getConsumerOrdersWithDetails",
+      { offset, limit: pageSize, includeCancelled: false },
+      cfg.listQuery,
+      retryDelaysMs
+    );
+    if (!page) {
+      if (offset === 0) {
+        return {
+          ok: false,
+          results: [],
+          saved: [],
+          excluded: [],
+          failed: [],
+          listIncomplete: true,
+          scanned: 0,
+          errors: ["not-logged-in-or-api-error: " + error],
+        };
+      }
+      listIncomplete = true;
+      errors.push("list-pagination-error: " + error);
+      break;
     }
-    errors.push("list-pagination-error: " + (e && e.message ? e.message : String(e)));
+    if (!page.length) break;
+
+    for (const order of page) {
+      scanned++;
+      const at = order.submittedAt;
+      if (order.isGroup === true && at >= startIso && at <= endIso) {
+        if (
+          cardLast4 &&
+          (!order.paymentCard || order.paymentCard.last4 !== cardLast4)
+        ) {
+          excluded.push(order); // group order in range, but not paid with our card
+        } else {
+          collected.push(order);
+        }
+      }
+    }
+
+    // Oldest entry in the page is the last (newest-first ordering).
+    const oldest = page[page.length - 1].submittedAt;
+    if (page.length < pageSize || oldest < startIso) stop = true;
+    offset += pageSize;
   }
 
-  // d. Fetch each receipt sequentially, sleeping between calls.
-  for (let i = 0; i < collected.length; i++) {
-    const order = collected[i];
-    if (i > 0 && delayMs > 0) await sleep(delayMs);
-    try {
-      const json = await gql(
+  // d. Fetch receipts one at a time. Slow down after a failure, and go over the
+  // failed ones again after a pause. Give up early if a whole batch keeps failing.
+  let pending = collected
+    .filter((order) => !skipReceipts.has(order.orderUuid))
+    .map((order) => ({ order }));
+  let gapMs = delayMs;
+  for (let pass = 0; pass <= retryDelaysMs.length && pending.length; pass++) {
+    if (pass > 0) await sleep(retryDelaysMs[pass - 1]);
+    failed = [];
+    for (let i = 0; i < pending.length; i++) {
+      const { order } = pending[i];
+      if (i > 0 && gapMs > 0) await sleep(gapMs);
+      const { data: receipt, error } = await request(
         "getConsumerOrderReceipt",
         { orderCartId: order.orderUuid },
-        cfg.receiptQuery
+        cfg.receiptQuery,
+        []
       );
-      const receipt =
-        json && json.data ? json.data.getConsumerOrderReceipt : null;
-      if (!receipt) {
-        errors.push("receipt-empty: " + order.orderUuid);
-        continue;
+      if (receipt) {
+        results.push({ order, receipt });
+      } else {
+        failed.push({ order, error });
+        gapMs = Math.min(gapMs * 2, 1500);
       }
-      results.push({ order, receipt });
-    } catch (e) {
-      errors.push(
-        "receipt-error: " +
-          order.orderUuid +
-          ": " +
-          (e && e.message ? e.message : String(e))
-      );
     }
+    if (pass > 0 && pending.length >= 5 && failed.length === pending.length) break;
+    pending = failed;
   }
+  for (const { order, error } of failed) {
+    errors.push("receipt-error: " + order.orderUuid + ": " + error);
+  }
+  const saved = collected.filter((order) => skipReceipts.has(order.orderUuid));
 
-  return { ok: true, results, excluded, scanned, errors };
+  return { ok: true, results, saved, excluded, failed, listIncomplete, scanned, errors };
 }

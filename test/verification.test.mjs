@@ -108,3 +108,37 @@ test("verification CSV: fields with commas/quotes are escaped", () => {
   assert.ok(csv.includes('"Doe, John ""JD"""'), csv);
   assert.ok(csv.includes('"Mac & Cheese, large"'), csv);
 });
+
+test("verification CSV: missing split yields one ESTIMATED row per participant", () => {
+  const receipt = { ...groupReceipt, splitBillLineItems: null };
+  const lines = buildVerificationCsv([{ order: chickOrder, receipt }]).trim().split("\n");
+  assert.equal(lines.length, 3);
+  const sam = lines.find((l) => l.includes("Sam Carter"));
+  assert.ok(sam.includes("13.49,,,,,21.11,69.54,69.54,ESTIMATED"), sam);
+});
+
+test("verification CSV: a refund explains the gap instead of a MISMATCH", () => {
+  const lineItems = [{ chargeId: "REFUND", finalMoney: { unitAmount: 1000 } }];
+  const receipt = { ...groupReceipt, lineItems };
+  const order = { ...chickOrder, grandTotal: { unitAmount: 5954 } };
+  const csv = buildVerificationCsv([{ order, receipt }]);
+  assert.ok(csv.includes("69.54,59.54,OK; REFUND 10.00 (not assigned to anyone)"), csv);
+  // A gap the refund doesn't account for is still flagged.
+  const off = buildVerificationCsv([{ order: { ...order, grandTotal: { unitAmount: 5000 } }, receipt }]);
+  assert.ok(off.includes("MISMATCH") && off.includes("REFUND 10.00"), off);
+});
+
+test("verification CSV: unread orders are listed, full refunds aren't mismatches", () => {
+  const unread = buildVerificationCsv([], [], [chickOrder]);
+  assert.ok(unread.includes("Chick-fil-A") && unread.includes("NOT COUNTED (couldn't read receipt)"), unread);
+  const receipt = {
+    ...groupReceipt,
+    lineItems: [{ chargeId: "REFUND", finalMoney: { unitAmount: 6954 } }],
+    splitBillLineItems: groupReceipt.splitBillLineItems.map((e) => ({
+      ...e,
+      lineItems: [{ chargeId: "TOTAL", finalMoney: { unitAmount: 0 } }],
+    })),
+  };
+  const csv = buildVerificationCsv([{ order: chickOrder, receipt }]);
+  assert.ok(csv.includes("FULLY REFUNDED 69.54 (nobody owes)") && !csv.includes("MISMATCH"), csv);
+});

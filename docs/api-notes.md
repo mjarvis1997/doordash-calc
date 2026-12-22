@@ -41,6 +41,9 @@ query getConsumerOrdersWithDetails($offset: Int!, $limit: Int!, $includeCancelle
 }
 ```
 
+The extension also requests `cancelledAt`, `paymentCard` and `orders` (see below and
+`src/lib/queries.js`).
+
 Variables: `{ "offset": 0, "limit": 25, "includeCancelled": false }`
 
 - Results are **newest first**. Paginate with `offset`/`limit` (DoorDash's own client uses
@@ -50,6 +53,12 @@ Variables: `{ "offset": 0, "limit": 25, "includeCancelled": false }`
   than the requested start date, or a page comes back short/empty.
 - `isGroup: true` reliably marks group orders (no DOM inspection needed).
 - Money everywhere: `unitAmount` = integer **cents**, plus `displayString` like `"$69.54"`.
+- `orders` on a list entry has each person's items: `creator { id firstName lastName }` (no
+  `localizedNames` here) and `items { name quantity originalItemPrice orderItemExtras }`. An item
+  costs (`originalItemPrice` + option prices) x `quantity`, where options nest
+  (`orderItemExtras { orderItemExtraOptions { price quantity orderItemExtras } }`). This matched
+  the receipt's item totals for every person on 25 of 25 group orders (2026-12-22).
+- `cancelledAt` is set on cancelled orders, which are returned even with `includeCancelled: false`.
 - Other fields exist on `ConsumerOrderWithDetails` if ever needed: `id`, `deliveryUuid`,
   `createdAt`, `fulfilledAt`, `isPickup`, `creator`, `orders`, `paymentCard`, etc.
 
@@ -84,7 +93,7 @@ query getConsumerOrderReceipt($orderCartId: ID!) {
 - `orders`: one entry per participant; `creator.id` matches `splitBillLineItems[].consumerId`;
   `localizedNames` gives e.g. `{ formalName: "Sam Carter", informalName: "Sam",
   formalNameAbbreviated: "Sam C" }`. Items under `orderItemLineDetails`.
-- Full order-level line items also exist under a `lineItems` field (same shape) plus
+- Full order-level line items also exist under a `lineItems` field (same shape; used for refunds) plus
   `receiptOrders`, `paymentChargeDetailsList` etc. — not needed.
 - The split data is returned unconditionally; the web UI's "View as split receipt" toggle is
   display-only. **Reading via API triggers no notifications** (the UI toggle pops a
@@ -96,10 +105,19 @@ query getConsumerOrderReceipt($orderCartId: ID!) {
   `splitBillLineItems` comes back null/empty (treat both as absent) and `orders` has a single
   creator. 2 of 58 group orders in history are like this
   (`bdd640fb-0667-4ad1-9c80-317fa3b1799d` 2026-07-14, `bd9c66b3-ad3c-4d6d-9a3d-1fa7bc8960a9`
-  2026-06-30). Skip them — nothing to split.
+  2026-06-30). Orders with a single creator are skipped — nothing to split.
+- **Splits disappear on older orders** (observed 2026-12-22): `splitBillLineItems` was empty for
+  all 10 group orders from 2026-09-11 and earlier, and present from 2026-10-03 on. This includes
+  the 2026-08-21 Chick-fil-A order whose split was captured on 2026-08-22. An empty split
+  therefore does not imply a solo order; see `estimateShares` in `src/lib/aggregate.js`.
 - DashPass discounts show as `finalMoney` 0 with non-zero `originalMoney` (e.g. Delivery Fee
   `$0.00`, was `$1.50`) — always use `finalMoney`.
-- Participant split totals sum exactly to the order `grandTotal` (verified to the cent).
+- Participant split totals sum exactly to the order `grandTotal` (verified to the cent),
+  except after a refund or cancellation.
+- **Refunds vs. discounts** (verified 2026-12-22): both have a positive `unitAmount` in
+  `lineItems`. `PROMOTION_DISCOUNT` is also allocated in each person's split. `REFUND` is
+  order-level only: `grandTotal` is net of it, the splits are not, and neither these fields
+  nor the order page identifies the item or person.
 
 ## Payment card (payer identification) — captured 2026-08-22
 
@@ -132,7 +150,10 @@ paymentCard { id last4 type }
 
 - History scanned: 150 orders back to 2026-06-10; 58 group orders.
 - 150 list rows + 58 receipt fetches, sequential from page context, all succeeded — no
-  throttling observed (2026-08-22). Still, be polite: sequential with ~150 ms delay.
+  throttling observed (2026-08-22). On 2026-12-22, 8-10 of 25 receipts failed per run in one
+  browser while all succeeded in another; cause not identified. The collector slows down after
+  a failure and retries failed receipts in later passes. Still, be polite: sequential with
+  ~150 ms delay.
 
 ## Verified ground truth (for end-to-end testing)
 
